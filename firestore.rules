@@ -1,0 +1,93 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'danielchimezie547@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'referenceId',
+          'name',
+          'email',
+          'serviceType',
+          'budget',
+          'timeline',
+          'message',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'referenceId',
+          'name',
+          'email',
+          'company',
+          'serviceType',
+          'budget',
+          'timeline',
+          'message',
+          'status',
+          'internalNotes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.referenceId is string && data.referenceId.size() >= 4 && data.referenceId.size() <= 32
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('company' in data) || (data.company is string && data.company.size() <= 160))
+        && data.serviceType is string && data.serviceType.size() >= 2 && data.serviceType.size() <= 120
+        && data.budget is string && data.budget.size() >= 2 && data.budget.size() <= 120
+        && data.timeline is string && data.timeline.size() >= 2 && data.timeline.size() <= 120
+        && data.message is string && data.message.size() >= 15 && data.message.size() <= 4000
+        && data.status is string && data.status in ['new', 'in_review', 'responded', 'archived']
+        && (!('internalNotes' in data) || (data.internalNotes is string && data.internalNotes.size() <= 4000))
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && (!('internalNotes' in incoming()) || incoming().internalNotes == '')
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+
+      allow update: if isValidId(inquiryId)
+        && isAdmin()
+        && isValidInquiry(incoming())
+        && incoming().referenceId == existing().referenceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'internalNotes', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+  }
+}
