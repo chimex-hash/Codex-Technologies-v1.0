@@ -222,15 +222,6 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
 
           {authTab === 'gmail' ? (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-                <div className="text-xs font-semibold text-slate-800">
-                  Authorized Gmail Verification
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Sign in with your verified Google account (<span className="font-mono text-slate-800">{ADMIN_GMAIL_ADDRESS}</span>) to unlock the admin inquiries console.
-                </p>
-              </div>
-
               <button
                 type="button"
                 onClick={handleGmailVerify}
